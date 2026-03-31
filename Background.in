@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Background.in — Remove Background | Free | HD | Up to 10 images</title>
+    <meta name="description" content="Remove background from up to 10 images at once. Free, HD quality, no signup, no watermark. Process images in your browser — completely private.">
+    <meta name="keywords" content="background remover, remove background, free background remover, batch background removal, HD background remover">
+    <meta name="author" content="Background.in">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- TensorFlow.js and BodyPix for AI background removal -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.11.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/body-pix@2.2.0/dist/body-pix.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #ffffff;
+            color: #111111;
+            line-height: 1.4;
+            overflow-x: hidden;
+        }
+        
+        /* Custom cursor (subtle) */
+        .custom-cursor {
+            width: 8px;
+            height: 8px;
+            background: #111;
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.1s ease;
+        }
+        
+        /* Alternating section backgrounds */
+        .section-white {
+            background: #ffffff;
+            color: #111111;
+        }
+        
+        .section-black {
+            background: #111111;
+            color: #ffffff;
+        }
+        
+        .section-black .text-muted,
+        .section-black .badge,
+        .section-black .step-desc,
+        .section-black .filename,
+        .section-black .status {
+            color: #a0a0a0;
+        }
+        
+        .section-black .upload-card {
+            background: rgba(255,255,255,0.03);
+            border-color: rgba(255,255,255,0.1);
+        }
+        
+        .section-black .upload-card:hover {
+            border-color: #ffffff;
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .section-black .preview-item {
+            background: rgba(255,255,255,0.03);
+            border-color: rgba(255,255,255,0.1);
+        }
+        
+        .section-black .btn-secondary {
+            border-color: rgba(255,255,255,0.2);
+            color: #ffffff;
+        }
+        
+        .section-black .btn-secondary:hover {
+            border-color: #ffffff;
+            background: rgba(255,255,255,0.05);
+        }
+        
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 4rem 2rem;
+        }
+        
+        /* Typography - Bold & Large (Anzo Studio style) */
+        .hero-title {
+            font-size: 4.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+        }
+        
+        .hero-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.7;
+            max-width: 600px;
+            margin: 0 auto 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .hero-title { font-size: 2.5rem; }
+            .container { padding: 2rem 1.5rem; }
+        }
+        
+        /* Animated word + fixed text */
+        .animated-headline {
+            text-align: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .animated-word {
+            font-size: 4.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            display: inline-block;
+            min-width: 280px;
+        }
+        
+        .fixed-text {
+            font-size: 4.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            display: inline-block;
+        }
+        
+        @media (max-width: 768px) {
+            .animated-word, .fixed-text { font-size: 2.2rem; }
+            .animated-word { min-width: 180px; }
+        }
+        
+        /* Blinking cursor */
+        .cursor-blink {
+            display: inline-block;
+            width: 3px;
+            height: 4.5rem;
+            background: #111;
+            margin-left: 0.2rem;
+            animation: blink 1s infinite;
+            vertical-align: middle;
+        }
+        
+        .section-black .cursor-blink {
+            background: #fff;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        
+        /* CTA Button */
+        .btn-primary {
+            background: #111;
+            color: #fff;
+            border: none;
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        
+        .section-black .btn-primary {
+            background: #fff;
+            color: #111;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid #ddd;
+            padding: 0.8rem 1.5rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        /* Trust Badges */
+        .badge-container {
+            display: flex;
+            justify-content: center;
+            gap: 2.5rem;
+            flex-wrap: wrap;
+            margin: 2rem 0;
+        }
+        
+        .badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .badge i {
+            font-size: 1.2rem;
+        }
+        
+        /* Steps */
+        .steps-container {
+            display: flex;
+            justify-content: center;
+            gap: 3rem;
+            flex-wrap: wrap;
+            margin: 2rem 0;
+        }
+        
+        .step {
+            text-align: center;
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .step-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        
+        .step-title {
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-bottom: 0.3rem;
+        }
+        
+        .step-desc {
+            font-size: 0.8rem;
+            opacity: 0.6;
+        }
+        
+        /* Upload Card */
+        .upload-card {
+            background: #f8f8f8;
+            border: 2px dashed #ddd;
+            border-radius: 24px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 2rem 0;
+        }
+        
+        .upload-card:hover {
+            border-color: #111;
+            transform: translateY(-2px);
+        }
+        
+        .upload-card i {
+            font-size: 48px;
+            margin-bottom: 1rem;
+            opacity: 0.6;
+        }
+        
+        /* Preview Grid */
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1rem;
+            margin: 2rem 0;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .preview-item {
+            background: #f8f8f8;
+            border: 1px solid #eee;
+            border-radius: 16px;
+            padding: 0.8rem;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        .preview-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        
+        .preview-item img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 12px;
+            background: #e0e0e0;
+        }
+        
+        .filename {
+            font-size: 0.65rem;
+            margin-top: 0.5rem;
+            opacity: 0.6;
+            word-break: break-all;
+        }
+        
+        .status {
+            font-size: 0.6rem;
+            margin-top: 0.3rem;
+            font-weight: 500;
+        }
+        
+        .status.pending { color: #f5a623; }
+        .status.processing { color: #111; }
+        .status.completed { color: #10b981; }
+        .status.error { color: #ef4444; }
+        
+        .remove-item {
+            background: #fff;
+            border: 1px solid #ddd;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 12px;
+            margin-bottom: 0.5rem;
+            transition: all 0.2s;
+        }
+        
+        .remove-item:hover {
+            background: #111;
+            color: #fff;
+            border-color: #111;
+        }
+        
+        /* Progress Bar */
+        .progress-container {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #f0f0f0;
+            border-radius: 16px;
+            display: none;
+        }
+        
+        .progress-bar {
+            background: #ddd;
+            border-radius: 60px;
+            height: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            background: #111;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 0.5rem;
+            font-size: 0.8rem;
+        }
+        
+        /* Button Group */
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 1.5rem 0;
+        }
+        
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            font-size: 0.75rem;
+            opacity: 0.5;
+            border-top: 1px solid #eee;
+        }
+        
+        .footer-links {
+            margin-top: 0.5rem;
+        }
+        
+        .footer-links a {
+            color: inherit;
+            text-decoration: none;
+            margin: 0 0.5rem;
+        }
+        
+        .footer-links a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Scroll reveal */
+        .fade-up {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        
+        .fade-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="custom-cursor"></div>
+
+<!-- SECTION 1: HERO - White Background -->
+<section class="section-white">
+    <div class="container" style="text-align: center;">
+        <div style="margin-bottom: 1rem; font-size: 0.8rem; letter-spacing: 2px;">background.in</div>
+        
+        <div class="animated-headline">
+            <span class="animated-word" id="animatedWord">Unlimited</span>
+            <span class="fixed-text">Background Remover</span>
+            <span class="cursor-blink"></span>
+        </div>
+        
+        <div class="hero-subtitle">Free. HD Quality. Up to 10 images at once.</div>
+        
+        <div class="badge-container">
+            <div class="badge"><i class="fas fa-hd"></i> HD Quality</div>
+            <div class="badge"><i class="fas fa-images"></i> Up to 10 images</div>
+            <div class="badge"><i class="fas fa-lock-open"></i> No Signup</div>
+        </div>
+        
+        <button class="btn-primary" id="scrollToUpload">Remove Background Now →</button>
+    </div>
+</section>
+
+<!-- SECTION 2: TRUST BADGES - Black Background -->
+<section class="section-black">
+    <div class="container" style="text-align: center;">
+        <div class="badge-container">
+            <div class="badge"><i class="fas fa-infinity"></i> 100% Free Forever</div>
+            <div class="badge"><i class="fas fa-watermark"></i> No Watermark</div>
+            <div class="badge"><i class="fas fa-shield-alt"></i> Private (Local)</div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 3: HOW TO USE - White Background -->
+<section class="section-white">
+    <div class="container fade-up">
+        <div class="steps-container">
+            <div class="step">
+                <div class="step-number">1️⃣</div>
+                <div class="step-title">Upload</div>
+                <div class="step-desc">Select up to 10 images</div>
+            </div>
+            <div class="step">
+                <div class="step-number">2️⃣</div>
+                <div class="step-title">Process</div>
+                <div class="step-desc">Click remove background</div>
+            </div>
+            <div class="step">
+                <div class="step-number">3️⃣</div>
+                <div class="step-title">Download</div>
+                <div class="step-desc">Get HD transparent PNGs</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 4: UPLOAD AREA - Black Background -->
+<section class="section-black" id="uploadSection">
+    <div class="container fade-up">
+        <div id="uploadCard" class="upload-card">
+            <input type="file" id="imageInput" accept="image/*" multiple hidden>
+            <i class="fas fa-cloud-upload-alt"></i>
+            <h3>Drop images here or click to upload</h3>
+            <p style="font-size: 0.8rem; opacity: 0.5; margin-top: 0.5rem;">JPG, PNG, WEBP · Max 10 images · 5MB each</p>
+        </div>
+        
+        <div id="previewGrid" class="preview-grid"></div>
+        
+        <div class="button-group">
+            <button id="processBtn" class="btn-primary" disabled>→ Remove Background</button>
+            <button id="clearBtn" class="btn-secondary hidden">Clear all</button>
+            <button id="downloadBtn" class="btn-secondary hidden">📦 Download ZIP</button>
+        </div>
+        
+        <div id="progressContainer" class="progress-container">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="progress-text" id="progressText">Processing...</div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 5: FOOTER - White Background -->
+<section class="section-white">
+    <div class="footer">
+        <div>© 2026 Background.in — Remove background. Free. HD. Private.</div>
+        <div class="footer-links">
+            <a href="about.html">About</a> ·
+            <a href="privacy.html">Privacy</a> ·
+            <a href="terms.html">Terms</a> ·
+            <a href="contact.html">Contact</a>
+        </div>
+    </div>
+</section>
+
+<script>
+    // ==================== ANIMATED WORD ====================
+    const words = ["Unlimited", "Free", "High Quality"];
+    let wordIndex = 0;
+    let charIndex = 0;
+    let isDeleting = false;
+    const animatedWordEl = document.getElementById('animatedWord');
+    
+    function animateWord() {
+        const currentWord = words[wordIndex];
+        let displayedText = isDeleting ? currentWord.substring(0, charIndex - 1) : currentWord.substring(0, charIndex + 1);
+        animatedWordEl.textContent = displayedText || ' ';
+        
+        if (!isDeleting && charIndex === currentWord.length) {
+            isDeleting = true;
+            setTimeout(animateWord, 1500);
+            return;
+        }
+        if (isDeleting && charIndex === 0) {
+            isDeleting = false;
+            wordIndex = (wordIndex + 1) % words.length;
+            setTimeout(animateWord, 300);
+            return;
+        }
+        charIndex += isDeleting ? -1 : 1;
+        setTimeout(animateWord, isDeleting ? 50 : 100);
+    }
+    animateWord();
+    
+    // ==================== SCROLL REVEAL ====================
+    const fadeElements = document.querySelectorAll('.fade-up');
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+            }
+        });
+    }, { threshold: 0.1 });
+    fadeElements.forEach(el => observer.observe(el));
+    
+    // ==================== CUSTOM CURSOR ====================
+    const cursor = document.querySelector('.custom-cursor');
+    document.addEventListener('mousemove', (e) => {
+        cursor.style.transform = `translate(${e.clientX - 4}px, ${e.clientY - 4}px)`;
+    });
+    document.querySelectorAll('button, .upload-card, .preview-item').forEach(el => {
+        el.addEventListener('mouseenter', () => cursor.style.transform = 'scale(2)');
+        el.addEventListener('mouseleave', () => cursor.style.transform = 'scale(1)');
+    });
+    
+    // ==================== SCROLL TO UPLOAD ====================
+    document.getElementById('scrollToUpload').onclick = () => {
+        document.getElementById('uploadSection').scrollIntoView({ behavior: 'smooth' });
+    };
+    
+    // ==================== IMAGE PROCESSING LOGIC ====================
+    let images = [];
+    let isProcessing = false;
+    
+    const uploadCard = document.getElementById('uploadCard');
+    const imageInput = document.getElementById('imageInput');
+    const previewGrid = document.getElementById('previewGrid');
+    const processBtn = document.getElementById('processBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    
+    uploadCard.onclick = () => imageInput.click();
+    imageInput.onchange = (e) => {
+        const files = Array.from(e.target.files);
+        if (images.length + files.length > 10) {
+            alert('Maximum 10 images allowed');
+            return;
+        }
+        files.forEach(file => {
+            if (file.size > 5 * 1024 * 1024) {
+                alert(`${file.name} is larger than 5MB, skipping`);
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                images.push({
+                    file: file,
+                    originalUrl: ev.target.result,
+                    processedUrl: null,
+                    status: 'pending'
+                });
+                renderPreview();
+                updateButtons();
+            };
+            reader.readAsDataURL(file);
+        });
+        imageInput.value = '';
+    };
+    
+    function renderPreview() {
+        if (!images.length) {
+            previewGrid.innerHTML = '';
+            return;
+        }
+        previewGrid.innerHTML = images.map((img, idx) => `
+            <div class="preview-item">
+                <button class="remove-item" onclick="removeImage(${idx})">✕</button>
+                <img src="${img.originalUrl}" alt="">
+                <div class="filename">${img.file.name.substring(0, 20)}</div>
+                <div class="status ${img.status}">
+                    ${img.status === 'pending' ? 'pending' : 
+                      img.status 
